@@ -11,25 +11,60 @@ The watch has a circular screen of resolution 240x240. The center point can be f
 P_{center} = (P_x=120, P_y=120)
 ++++
 
-== Analog watchface geometry
+== Angular Mapping
 
-To draw a line originating from the center point (120,120), the endpoint should be calculated.
-The endpoint (x, y) coordinates can be calculated in the following way:
+In standard trigonometry, stem:[\theta = 0] starts at 3 o'clock and rotates counter-clockwise. A watchface starts at 12 o'clock and rotates clockwise.
+
+To convert a clock value stem:[V] (where stem:[V_{max}] is a full rotation) to a Cartesian angle stem:[\theta]:
+
+[stem]
++++++
+\theta = \frac{\pi}{2} - \left( \frac{V}{V_{max}} \cdot 2\pi \right)
++++++
 
 [NOTE]
 ====
 In computer graphics, the $y$-axis is inverted (0 is at the top), so you subtract the sine component to move "up" from the center.
 ====
 
-[stem]
-++++
-x = P_x + length * cos(angle)
-++++
+== Hand Derivations
+
+=== Seconds and Minutes
+Both hands share a stem:[V_{max} = 60].
 
 [stem]
 ++++
-y = P_y - length * sin(angle)
+x = P_x + length * cos(angle) \\
+\theta_{sec, min} = \frac{\pi}{2} - \frac{V \cdot \pi}{30}
 ++++
+
+=== Hours
+The hour hand stem:[V_{max} = 12]. To ensure smooth movement, we include the minute progress stem:[m]:
+
+[stem]
+++++
+y = P_y - length * sin(angle) \\
+V_{hour} = (hour \pmod{12}) + \frac{m}{60}
+++++
+
+[stem]
++++++
+\theta_{hour} = \frac{\pi}{2} - \frac{V_{hour} \cdot \pi}{6}
++++++
+
+== Cartesian Translation
+
+Once the angle stem:[\theta] is known, the final screen coordinates stem:[(x, y)] for a hand of length stem:[L] are:
+
+[stem]
++++++
+x = P_x + L \cdot \cos(\theta)
++++++
+
+[stem]
++++++
+y = P_y - L \cdot \sin(\theta)
++++++
 
 == Important links
 

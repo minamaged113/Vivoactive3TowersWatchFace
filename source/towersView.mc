@@ -57,11 +57,18 @@ class towersView extends WatchUi.WatchFace {
     }
 
     function drawSecondsHand(dc as Dc, time as System.ClockTime) as Void {
+        // 1. Calculate the clock angle in radians.
+        // There are 60 seconds in a full 2PI circle.
         var secondAngle = (time.sec * Math.PI) / 30.0;
-        // We subtract from PI/2 because 0 radians is 3 o'clock in math,
-        // but 0 seconds is 12 o'clock in Garmin.
+
+        // 2. Map to Cartesian coordinates.
+        // PI/2 (90 degrees) is 12 o'clock. We subtract the clock angle
+        // because clock rotation is clockwise (negative in Cartesian).
         var angle = Math.PI / 2.0 - secondAngle;
 
+        // 3. Polar to Cartesian conversion.
+        // x = center + R * cos(theta)
+        // y = center - R * sin(theta) (Inverted Y-axis)
         var secondHandLength =
             (_innerRadius - SECOND_HAND_DISTANCE_FROM_TICKS) as Number;
         var secondStartX =
@@ -77,7 +84,8 @@ class towersView extends WatchUi.WatchFace {
 
     function drawMinutesHand(dc as Dc, time as System.ClockTime) as Void {
         var minutes = time.min;
-        // We use (minutes * Math.PI / 30.0) to get the offset from 12 o'clock
+        // 60 minutes = 2PI radians, so 1 minute = PI/30 radians.
+        // Again, we offset by PI/2 and subtract to rotate clockwise.
         var minuteAngle = Math.PI / 2.0 - (minutes * Math.PI) / 30.0;
         var minuteHandLength =
             (_innerRadius - MINUTE_HAND_DISTANCE_FROM_TICKS) as Number;
@@ -98,8 +106,12 @@ class towersView extends WatchUi.WatchFace {
     }
 
     function drawHoursHand(dc as Dc, time as System.ClockTime) as Void {
-        var hours = (time.hour % 12) + time.min / 60.0; // Get the hour in 12-hour format with minute offset
-        var hourAngle = Math.PI / 2.0 - (hours * Math.PI) / 6.0; // Calculate angle for hours
+        // 1. Calculate hours including fractional progress from minutes.
+        var hours = (time.hour % 12) + time.min / 60.0;
+
+        // 2. 12 hours = 2PI radians, so 1 hour = PI/6 radians.
+        var hourAngle = Math.PI / 2.0 - (hours * Math.PI) / 6.0;
+
         var hourHandLength =
             (_innerRadius - HOUR_HAND_DISTANCE_FROM_TICKS) as Number;
 
