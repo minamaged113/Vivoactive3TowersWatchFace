@@ -9,12 +9,17 @@ class towersView extends WatchUi.WatchFace {
     private const OUTER_RADIUS_OFFSET as Number = 10;
     private const INNER_RADIUS_OFFSET as Number = 20;
     private const DOT_RADIUS as Number = 5;
+    private const HAND_OFFSET_FROM_CENTER as Number = 15;
+    private const SECOND_HAND_DISTANCE_FROM_TICKS as Number = 5;
+    private const MINUTE_HAND_DISTANCE_FROM_TICKS as Number = 10;
+    private const HOUR_HAND_DISTANCE_FROM_TICKS as Number = 40;
 
     // Cached settings
     private var _foregroundColor as Number = Graphics.COLOR_WHITE;
     private var _backgroundColor as Number = Graphics.COLOR_BLACK;
 
     // Analog watchface constants
+    private var _isLowPower = false;
     private var _centerX as Number = 0;
     private var _centerY as Number = 0;
     private var _outerRadius as Number = 0;
@@ -27,6 +32,88 @@ class towersView extends WatchUi.WatchFace {
         _tickMarks = new Array<Array<Float> >[12];
         WatchFace.initialize();
         loadSettings();
+    }
+
+    function loadSettings() as Void {
+        var fg = Application.Properties.getValue("ForegroundColor");
+        _foregroundColor = fg != null ? fg as Number : Graphics.COLOR_WHITE;
+
+        var bg = Application.Properties.getValue("BackgroundColor");
+        _backgroundColor = bg != null ? bg as Number : Graphics.COLOR_BLACK;
+    }
+
+    function drawTicks(dc as Dc) as Void {
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        for (var i = 0; i < 12; i++) {
+            var points = _tickMarks[i];
+            dc.drawLine(points[0], points[1], points[2], points[3]);
+        }
+    }
+
+    function drawDot(dc as Dc) as Void {
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(_centerX, _centerY, DOT_RADIUS);
+    }
+
+    function drawSecondsHand(dc as Dc, time as System.ClockTime) as Void {
+        var secondAngle = (time.sec * Math.PI) / 30.0;
+        // We subtract from PI/2 because 0 radians is 3 o'clock in math,
+        // but 0 seconds is 12 o'clock in Garmin.
+        var angle = Math.PI / 2.0 - secondAngle;
+
+        var secondHandLength =
+            (_innerRadius - SECOND_HAND_DISTANCE_FROM_TICKS) as Number;
+        var secondStartX =
+            _centerX + HAND_OFFSET_FROM_CENTER * (Math.cos(angle) as Float);
+        var secondStartY =
+            _centerY - HAND_OFFSET_FROM_CENTER * (Math.sin(angle) as Float);
+        var secondX = (_centerX + secondHandLength * Math.cos(angle)) as Float;
+        var secondY = (_centerY - secondHandLength * Math.sin(angle)) as Float;
+        dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        dc.drawLine(secondStartX, secondStartY, secondX, secondY);
+    }
+
+    function drawMinutesHand(dc as Dc, time as System.ClockTime) as Void {
+        var minutes = time.min;
+        // We use (minutes * Math.PI / 30.0) to get the offset from 12 o'clock
+        var minuteAngle = Math.PI / 2.0 - (minutes * Math.PI) / 30.0;
+        var minuteHandLength =
+            (_innerRadius - MINUTE_HAND_DISTANCE_FROM_TICKS) as Number;
+
+        var minuteStartX =
+            _centerX +
+            HAND_OFFSET_FROM_CENTER * (Math.cos(minuteAngle) as Float);
+        var minuteStartY =
+            _centerY -
+            HAND_OFFSET_FROM_CENTER * (Math.sin(minuteAngle) as Float);
+        var minuteEndX =
+            (_centerX + minuteHandLength * Math.cos(minuteAngle)) as Float;
+        var minuteEndY =
+            (_centerY - minuteHandLength * Math.sin(minuteAngle)) as Float;
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(4);
+        dc.drawLine(minuteStartX, minuteStartY, minuteEndX, minuteEndY);
+    }
+
+    function drawHoursHand(dc as Dc, time as System.ClockTime) as Void {
+        var hours = (time.hour % 12) + time.min / 60.0; // Get the hour in 12-hour format with minute offset
+        var hourAngle = Math.PI / 2.0 - (hours * Math.PI) / 6.0; // Calculate angle for hours
+        var hourHandLength =
+            (_innerRadius - HOUR_HAND_DISTANCE_FROM_TICKS) as Number;
+
+        var hourStartX =
+            _centerX + HAND_OFFSET_FROM_CENTER * (Math.cos(hourAngle) as Float);
+        var hourStartY =
+            _centerY - HAND_OFFSET_FROM_CENTER * (Math.sin(hourAngle) as Float);
+        var hourEndX =
+            (_centerX + hourHandLength * Math.cos(hourAngle)) as Float;
+        var hourEndY =
+            (_centerY - hourHandLength * Math.sin(hourAngle)) as Float;
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(6);
+        dc.drawLine(hourStartX, hourStartY, hourEndX, hourEndY);
     }
 
     function onLayout(dc as Dc) as Void {
@@ -48,36 +135,48 @@ class towersView extends WatchUi.WatchFace {
         }
     }
 
-    function loadSettings() as Void {
-        var fg = Application.Properties.getValue("ForegroundColor");
-        _foregroundColor = fg != null ? fg as Number : Graphics.COLOR_WHITE;
-
-        var bg = Application.Properties.getValue("BackgroundColor");
-        _backgroundColor = bg != null ? bg as Number : Graphics.COLOR_BLACK;
-    }
-
     function onShow() as Void {}
 
+    function onSettingsChanged() as Void {
+        loadSettings();
+        WatchUi.requestUpdate();
+    }
+
     function onUpdate(dc as Dc) as Void {
-        // 1. Clear the screen with the background color from settings
+        // Check if the watch is capable of anti-aliasing before calling it
+        if (dc has :setAntiAlias) {
+            dc.setAntiAlias(true);
+        }
+
+        // Clear the screen with the background color from settings
         dc.setColor(_backgroundColor, _backgroundColor);
         dc.clear();
 
-        // 2. Draw hour marks (analog layout)
-        dc.setColor(_foregroundColor, Graphics.COLOR_TRANSPARENT);
-        for (var i = 0; i < 12; i++) {
-            var points = _tickMarks[i];
-            dc.drawLine(points[0], points[1], points[2], points[3]);
-        }
+        // Draw hour marks (analog layout)
+        drawTicks(dc);
 
-        // 3. Draw a dot in the middle of the screen
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(_centerX, _centerY, DOT_RADIUS);
+        // Draw hands
+        var clockTime = System.getClockTime();
+
+        drawHoursHand(dc, clockTime);
+        drawMinutesHand(dc, clockTime);
+        // seconds hand is only drawn in normal mode, not low power mode
+        if (!_isLowPower) {
+            drawSecondsHand(dc, clockTime);
+        }
+        // Draw a dot in the middle of the screen (on top of hands)
+        drawDot(dc);
     }
 
     function onHide() as Void {}
 
-    function onExitSleep() as Void {}
+    function onExitSleep() as Void {
+        _isLowPower = false;
+        WatchUi.requestUpdate();
+    }
 
-    function onEnterSleep() as Void {}
+    function onEnterSleep() as Void {
+        _isLowPower = true;
+        WatchUi.requestUpdate();
+    }
 }
