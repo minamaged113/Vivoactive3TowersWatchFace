@@ -30,3 +30,7 @@ x = P_x + length * cos(angle)
 ++++
 y = P_y - length * sin(angle)
 ++++
+
+== Important links
+
+- https://github.com/dennybiasiolli/garmin-connect-iq/blob/main/README.md
