@@ -2,6 +2,11 @@
 :stem: latexmath
 :eqnums: all
 
+[[watchface-sample]]
+[role="text-center"]
+.Watchface looks
+image::TowersWatchFace.png[Watchface Sample]
+
 == Watch geometry
 
 The watch has a circular screen of resolution 240x240. The center point can be found at (120,120).
@@ -24,7 +29,7 @@ To convert a clock value stem:[V] (where stem:[V_{max}] is a full rotation) to a
 
 [NOTE]
 ====
-In computer graphics, the $y$-axis is inverted (0 is at the top), so you subtract the sine component to move "up" from the center.
+In computer graphics, the y-axis is inverted (0 is at the top), so you subtract the sine component to move "up" from the center.
 ====
 
 == Hand Derivations
@@ -34,7 +39,11 @@ Both hands share a stem:[V_{max} = 60].
 
 [stem]
 ++++
-x = P_x + length * cos(angle) \\
+x = P_x + length * cos(angle)
+++++
+
+[stem]
+++++
 \theta_{sec, min} = \frac{\pi}{2} - \frac{V \cdot \pi}{30}
 ++++
 
@@ -44,6 +53,10 @@ The hour hand stem:[V_{max} = 12]. To ensure smooth movement, we include the min
 [stem]
 ++++
 y = P_y - length * sin(angle) \\
+++++
+
+[stem]
+++++
 V_{hour} = (hour \pmod{12}) + \frac{m}{60}
 ++++
 
