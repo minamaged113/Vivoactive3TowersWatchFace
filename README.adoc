@@ -16,6 +16,17 @@ The watch has a circular screen of resolution 240x240. The center point can be f
 P_{center} = (P_x=120, P_y=120)
 ++++
 
+== Next Steps
+
+- [ ] Make the hands have shadows for better visibility
+- [ ] Add a date complication
+- [ ] Add a battery complication
+- [ ] Add a step count complication
+- [ ] Add a heart rate complication
+- [ ] Add a weather complication
+- [ ] make showing of complications optional via settings
+- [ ] Add options to allow choosing colors for the watchface via settings
+
 == Angular Mapping
 
 In standard trigonometry, stem:[\theta = 0] starts at 3 o'clock and rotates counter-clockwise. A watchface starts at 12 o'clock and rotates clockwise.
@@ -78,6 +89,10 @@ x = P_x + L \cdot \cos(\theta)
 +++++
 y = P_y - L \cdot \sin(\theta)
 +++++
+
+== License
+
+This project is licensed under the MIT License - see the link:LICENSE[LICENSE] file for details.
 
 == Important links
 

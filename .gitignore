@@ -1,1 +1,7 @@
 bin/
+*.prg
+*.debug.xml
+
+# OS Files
+.DS_Store
+Thumbs.db
