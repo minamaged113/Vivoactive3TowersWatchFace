@@ -83,6 +83,8 @@ printf "Starting simulator...\n"
 printf "$SDK_TOOLS_PATH\n"
 
 # Start simulator in the background and capture its PID
+# Kill any lingering simulator processes before running
+pkill -9 connectiq || true
 "$SDK_TOOLS_PATH/connectiq" &
 SIM_PID=$!
 echo "Simulator PID: $SIM_PID"
@@ -90,5 +92,30 @@ echo "Simulator PID: $SIM_PID"
 # Ensure the simulator is killed when the script exits or is interrupted
 trap "kill $SIM_PID 2>/dev/null" EXIT
 
-sleep 5
+# Polling loop to wait for the simulator to become ready
+printf "Waiting for simulator to become ready\n"
+TIMEOUT=30
+ELAPSED=0
+READY=false
+
+while [ $ELAPSED -lt $TIMEOUT ]; do
+    # Check using netcat, and lsof
+    if nc -z localhost 1234 2>/dev/null || lsof -i :1234 -P -n 2>/dev/null | grep -q LISTEN; then
+        READY=true
+        break
+    fi
+
+    # Fallback if netcat/lsof aren't available, check if the process exists and wait a short interval
+    sleep 1
+    ELAPSED=$((ELAPSED + 1))
+    printf "."
+done
+echo ""
+if [ "$READY" = false ]; then
+    printf "WARNING: Simulator startup check timed out after %d seconds, proceeding anyway...\n" "$TIMEOUT"
+else
+    printf "Simulator is ready!.\n"
+fi
+
+
 "$SDK_TOOLS_PATH/monkeydo" bin/towers.prg vivoactive3
