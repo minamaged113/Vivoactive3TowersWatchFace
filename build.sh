@@ -59,21 +59,21 @@ setGarminIqDeveloperKey () {
     fi
 
     if [ -z "$DEV_KEY" ] || [ ! -f "$DEV_KEY" ]; then
-        printf "Error: Garmin developer key not found!\n"
+        println RED "ERROR: Garmin developer key not found!"
         printf "Please place 'developer_key' in the project root, parent directory, or set DEV_KEY_PATH.\n"
         exit 1
     fi
 
-    printf "Using developer key: %s\n" "$DEV_KEY"
+    println YELLOW "🔑 Using developer key: $DEV_KEY"
 }
 
 clean () {
-    println YELLOW "Removing old build artifacts..."
+    println YELLOW "🧹 Removing old build artifacts..."
     rm -rf $BINARY_DIR
 }
 
 buildGarminIqApp () {
-    println YELLOW "Building WatchFace for simulator..."
+    println YELLOW "🔨 Building WatchFace for simulator..."
     mkdir -p $BINARY_DIR
     # Java Virtual Machine (JVM) Arguments
     #   java: Starts the Java Runtime Environment. The Garmin compiler is a Java
@@ -121,20 +121,20 @@ buildGarminIqApp () {
 }
 
 startGarminIqSimulator () {
-    println YELLOW "Starting Garmin IQ Simulator..."
-    println YELLOW "$SDK_TOOLS_PATH"
+    println YELLOW "⬆️ Starting Garmin IQ Simulator..."
+    # println YELLOW "$SDK_TOOLS_PATH"
 
     # Start simulator in the background and capture its PID
     # Kill any lingering simulator processes before running
     pkill -9 connectiq || true
     "$SDK_TOOLS_PATH/connectiq" &
     SIM_PID=$!
-    echo "Simulator PID: $SIM_PID"
+    println POWDER_BLUE "Simulator PID: $SIM_PID"
     # Ensure the simulator is killed when the script exits or is interrupted
     trap "kill $SIM_PID 2>/dev/null" EXIT
 
     # Polling loop to wait for the simulator to become ready
-    printf "Waiting for simulator to become ready\n"
+    println POWDER_BLUE "Waiting for simulator to become ready\n"
     TIMEOUT=30
     ELAPSED=0
     READY=false
@@ -155,14 +155,13 @@ startGarminIqSimulator () {
     if [ "$READY" = false ]; then
         printf "WARNING: Simulator startup check timed out after %d seconds, proceeding anyway...\n" "$TIMEOUT"
     else
-        printf "Simulator is ready!.\n"
+        println YELLOW "✅ Simulator is ready!.\n"
     fi
 }
 
 
 startGarminIqApplication () {
-    printf "Starting Garmin IQ Application: ($APPLICATION_BINARY) for: "
-    printf "($DEVICE_NAME)\n"
+    println YELLOW "✅ Starting Garmin IQ Application: ($APPLICATION_BINARY) for: ($DEVICE_NAME)\n"
     "$SDK_TOOLS_PATH/monkeydo" $APPLICATION_BINARY $DEVICE_NAME
 }
 
