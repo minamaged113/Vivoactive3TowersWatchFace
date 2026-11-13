@@ -1,2 +1,5 @@
 project.manifest = manifest.xml
-base.sourcePath = source
+
+# default for all devices
+base.sourcePath = source;test
+base.resourcePath = resources
