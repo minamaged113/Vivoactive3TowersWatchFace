@@ -4,8 +4,12 @@
 
 [[watchface-sample]]
 [role="text-center"]
+image::logo.png[Banner]
+
+[[watchface-sample]]
+[role="text-center"]
 .Watchface looks
-image::TowersWatchFace.png[Watchface Sample]
+image::resources/drawables/thumbnail.png[Watchface Sample]
 
 == Watch geometry
 
