@@ -20,16 +20,20 @@ class towersView extends WatchUi.WatchFace {
 
     // Analog watchface constants
     private var _isLowPower = false;
-    private var _centerX as Number = 0;
-    private var _centerY as Number = 0;
+    private var _centerX as Number?;
+    private var _centerY as Number?;
     private var _outerRadius as Number = 0;
     private var _innerRadius as Number = 0;
+
+    // Artefacts to draw
+    private var centerDot as Dot?;
 
     // Analog watchface ticks
     private var _tickMarks as Array<Array<Float> >;
 
     function initialize() {
         _tickMarks = new Array<Array<Float> >[12];
+
         WatchFace.initialize();
         loadSettings();
     }
@@ -49,11 +53,6 @@ class towersView extends WatchUi.WatchFace {
             var points = _tickMarks[i];
             dc.drawLine(points[0], points[1], points[2], points[3]);
         }
-    }
-
-    function drawDot(dc as Dc) as Void {
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(_centerX, _centerY, DOT_RADIUS);
     }
 
     function drawSecondsHand(dc as Dc, time as System.ClockTime) as Void {
@@ -128,12 +127,22 @@ class towersView extends WatchUi.WatchFace {
         dc.drawLine(hourStartX, hourStartY, hourEndX, hourEndY);
     }
 
+    // onLayout is called once when the view is loaded, and it provides the Dc!
     function onLayout(dc as Dc) as Void {
         setLayout(Rez.Layouts.WatchFace(dc));
         _centerX = dc.getWidth() / 2;
         _centerY = dc.getHeight() / 2;
         _outerRadius = _centerX - OUTER_RADIUS_OFFSET;
         _innerRadius = _centerX - INNER_RADIUS_OFFSET;
+
+        // Artefacts to draw
+        centerDot = new Dot(
+            _centerX,
+            _centerY,
+            DOT_RADIUS,
+            Graphics.COLOR_WHITE,
+            Graphics.COLOR_TRANSPARENT
+        );
 
         for (var i = 0; i < 12; i++) {
             // Calculate angle: 12 o'clock is at Math.PI / 2 (90 degrees), angles increase clockwise
@@ -177,7 +186,7 @@ class towersView extends WatchUi.WatchFace {
             drawSecondsHand(dc, clockTime);
         }
         // Draw a dot in the middle of the screen (on top of hands)
-        drawDot(dc);
+        centerDot.draw(dc);
     }
 
     function onHide() as Void {}
