@@ -15,8 +15,8 @@ class towersView extends WatchUi.WatchFace {
     private const HOUR_HAND_DISTANCE_FROM_TICKS as Number = 40;
 
     // Cached settings
-    private var _foregroundColor as Number = Graphics.COLOR_WHITE;
-    private var _backgroundColor as Number = Graphics.COLOR_BLACK;
+    private var _foregroundColor as Graphics.ColorValue?;
+    private var _backgroundColor as Graphics.ColorValue?;
 
     // Analog watchface constants
     private var _isLowPower = false;
@@ -27,15 +27,11 @@ class towersView extends WatchUi.WatchFace {
 
     // Artefacts to draw
     private var centerDot as Dot?;
-
-    // Analog watchface ticks
-    private var _tickMarks as Array<Array<Float> >;
+    private var bed as Bed?;
 
     function initialize() {
-        _tickMarks = new Array<Array<Float> >[12];
-
-        WatchFace.initialize();
         loadSettings();
+        WatchFace.initialize();
     }
 
     function loadSettings() as Void {
@@ -43,16 +39,8 @@ class towersView extends WatchUi.WatchFace {
         _foregroundColor = fg != null ? fg as Number : Graphics.COLOR_WHITE;
 
         var bg = Application.Properties.getValue("BackgroundColor");
-        _backgroundColor = bg != null ? bg as Number : Graphics.COLOR_BLACK;
-    }
-
-    function drawTicks(dc as Dc) as Void {
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(2);
-        for (var i = 0; i < 12; i++) {
-            var points = _tickMarks[i];
-            dc.drawLine(points[0], points[1], points[2], points[3]);
-        }
+        _backgroundColor =
+            bg != null ? bg as Number : Graphics.COLOR_TRANSPARENT;
     }
 
     function drawSecondsHand(dc as Dc, time as System.ClockTime) as Void {
@@ -136,6 +124,14 @@ class towersView extends WatchUi.WatchFace {
         _innerRadius = _centerX - INNER_RADIUS_OFFSET;
 
         // Artefacts to draw
+        bed = new Bed(
+            _centerX,
+            _centerY,
+            _innerRadius,
+            _outerRadius,
+            _foregroundColor,
+            _backgroundColor
+        );
         centerDot = new Dot(
             _centerX,
             _centerY,
@@ -143,17 +139,6 @@ class towersView extends WatchUi.WatchFace {
             Graphics.COLOR_WHITE,
             Graphics.COLOR_TRANSPARENT
         );
-
-        for (var i = 0; i < 12; i++) {
-            // Calculate angle: 12 o'clock is at Math.PI / 2 (90 degrees), angles increase clockwise
-            var angle = Math.PI / 2.0 - (i * Math.PI) / 6.0;
-            var startX = (_centerX + _innerRadius * Math.cos(angle)) as Float;
-            var startY = (_centerY - _innerRadius * Math.sin(angle)) as Float;
-            var endX = (_centerX + _outerRadius * Math.cos(angle)) as Float;
-            var endY = (_centerY - _outerRadius * Math.sin(angle)) as Float;
-
-            _tickMarks[i] = [startX, startY, endX, endY];
-        }
     }
 
     function onShow() as Void {}
@@ -174,7 +159,9 @@ class towersView extends WatchUi.WatchFace {
         dc.clear();
 
         // Draw hour marks (analog layout)
-        drawTicks(dc);
+        bed.draw(dc);
+        // Draw a dot in the middle of the screen (on top of hands)
+        centerDot.draw(dc);
 
         // Draw hands
         var clockTime = System.getClockTime();
@@ -185,8 +172,6 @@ class towersView extends WatchUi.WatchFace {
         if (!_isLowPower) {
             drawSecondsHand(dc, clockTime);
         }
-        // Draw a dot in the middle of the screen (on top of hands)
-        centerDot.draw(dc);
     }
 
     function onHide() as Void {}
