@@ -13,9 +13,7 @@ class SecondsHand extends DrawableElement {
     private var _fgColor as Graphics.ColorValue;
     private var _bgColor as Graphics.ColorValue;
 
-    function initialize(
-        params as Dictionary?
-    ) {
+    function initialize(params as Dictionary?) {
         _innerRadius = params.get(:drawingStartRadius) as Number;
         _watchfaceCenterX = params.get(:watchfaceCenterX) as Number;
         _watchfaceCenterY = params.get(:watchfaceCenterY) as Number;
@@ -23,6 +21,7 @@ class SecondsHand extends DrawableElement {
         _fgColor = params.get(:fgColor) as ColorValue;
         _bgColor = params.get(:bgColor) as ColorValue;
 
+        _innerRadius = _watchfaceCenterX - 20; // INNER_RADIUS_OFFSET
         _secondHandLength = _innerRadius - SECOND_HAND_DISTANCE_FROM_TICKS;
         DrawableElement.initialize(null);
     }
@@ -51,11 +50,15 @@ class SecondsHand extends DrawableElement {
         // x = center + R * cos(theta)
         // y = center - R * sin(theta) (Inverted Y-axis)
         var secondStartX =
-            _watchfaceCenterX + HAND_OFFSET_FROM_CENTER * (Math.cos(angle) as Float);
+            _watchfaceCenterX +
+            HAND_OFFSET_FROM_CENTER * (Math.cos(angle) as Float);
         var secondStartY =
-            _watchfaceCenterY - HAND_OFFSET_FROM_CENTER * (Math.sin(angle) as Float);
-        var secondX = (_watchfaceCenterX + _secondHandLength * Math.cos(angle)) as Float;
-        var secondY = (_watchfaceCenterY - _secondHandLength * Math.sin(angle)) as Float;
+            _watchfaceCenterY -
+            HAND_OFFSET_FROM_CENTER * (Math.sin(angle) as Float);
+        var secondX =
+            (_watchfaceCenterX + _secondHandLength * Math.cos(angle)) as Float;
+        var secondY =
+            (_watchfaceCenterY - _secondHandLength * Math.sin(angle)) as Float;
 
         dc.setColor(_fgColor, _bgColor);
         dc.setPenWidth(_thickness);

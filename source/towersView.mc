@@ -40,6 +40,8 @@ class towersView extends WatchUi.WatchFace {
     }
 
     function drawMinutesHand(dc as Dc, time as System.ClockTime) as Void {
+        var _innerRadius = _centerX - 20; // INNER_RADIUS_OFFSET
+
         var minutes = time.min;
         // 60 minutes = 2PI radians, so 1 minute = PI/30 radians.
         // Again, we offset by PI/2 and subtract to rotate clockwise.
@@ -63,6 +65,8 @@ class towersView extends WatchUi.WatchFace {
     }
 
     function drawHoursHand(dc as Dc, time as System.ClockTime) as Void {
+        var _innerRadius = _centerX - 20; // INNER_RADIUS_OFFSET
+
         // 1. Calculate hours including fractional progress from minutes.
         var hours = (time.hour % 12) + time.min / 60.0;
 
@@ -106,7 +110,6 @@ class towersView extends WatchUi.WatchFace {
             :bgColor => _backgroundColor,
         });
         secondsHand = new SecondsHand({
-            :drawingStartRadius => _innerRadius,
             :watchfaceCenterX => _centerX,
             :watchfaceCenterY => _centerY,
             :thickness => 2,
