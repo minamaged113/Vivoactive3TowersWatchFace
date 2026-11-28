@@ -8,28 +8,25 @@ class SecondsHand extends DrawableElement {
     private var _secondHandLength as Number;
     private var _innerRadius as Number;
     private var _thickness as Number;
-    private var _centerX as Number;
-    private var _centerY as Number;
+    private var _watchfaceCenterX as Number;
+    private var _watchfaceCenterY as Number;
     private var _fgColor as Graphics.ColorValue;
     private var _bgColor as Graphics.ColorValue;
 
     function initialize(
-        drawingRadius as Number,
-        centerX as Number,
-        centerY as Number,
-        thickness as Number,
-        fgColor as ColorValue,
-        bgColor as ColorValue
+        params as Dictionary?
     ) {
-        _innerRadius = drawingRadius;
-        _centerX = centerX;
-        _centerY = centerY;
-        _thickness = thickness;
-        _fgColor = fgColor;
-        _bgColor = bgColor;
+        _innerRadius = params.get(:drawingStartRadius) as Number;
+        _watchfaceCenterX = params.get(:watchfaceCenterX) as Number;
+        _watchfaceCenterY = params.get(:watchfaceCenterY) as Number;
+        _thickness = params.get(:thickness) as Number;
+        _fgColor = params.get(:fgColor) as ColorValue;
+        _bgColor = params.get(:bgColor) as ColorValue;
+
         _secondHandLength = _innerRadius - SECOND_HAND_DISTANCE_FROM_TICKS;
-        DrawableElement.initialize();
+        DrawableElement.initialize(null);
     }
+
     function draw(dc as Dc, params as Dictionary?) as Void {
         var time = null as ClockTime?;
         if (params != null) {
@@ -54,11 +51,11 @@ class SecondsHand extends DrawableElement {
         // x = center + R * cos(theta)
         // y = center - R * sin(theta) (Inverted Y-axis)
         var secondStartX =
-            _centerX + HAND_OFFSET_FROM_CENTER * (Math.cos(angle) as Float);
+            _watchfaceCenterX + HAND_OFFSET_FROM_CENTER * (Math.cos(angle) as Float);
         var secondStartY =
-            _centerY - HAND_OFFSET_FROM_CENTER * (Math.sin(angle) as Float);
-        var secondX = (_centerX + _secondHandLength * Math.cos(angle)) as Float;
-        var secondY = (_centerY - _secondHandLength * Math.sin(angle)) as Float;
+            _watchfaceCenterY - HAND_OFFSET_FROM_CENTER * (Math.sin(angle) as Float);
+        var secondX = (_watchfaceCenterX + _secondHandLength * Math.cos(angle)) as Float;
+        var secondY = (_watchfaceCenterY - _secondHandLength * Math.sin(angle)) as Float;
 
         dc.setColor(_fgColor, _bgColor);
         dc.setPenWidth(_thickness);

@@ -6,8 +6,6 @@ import Toybox.WatchUi;
 
 class towersView extends WatchUi.WatchFace {
     // Constants for layout and design
-    private const OUTER_RADIUS_OFFSET as Number = 10;
-    private const INNER_RADIUS_OFFSET as Number = 20;
     private const HAND_OFFSET_FROM_CENTER as Number = 15;
     private const MINUTE_HAND_DISTANCE_FROM_TICKS as Number = 10;
     private const HOUR_HAND_DISTANCE_FROM_TICKS as Number = 40;
@@ -20,7 +18,6 @@ class towersView extends WatchUi.WatchFace {
     private var _isLowPower = false;
     private var _centerX as Number?;
     private var _centerY as Number?;
-    private var _outerRadius as Number = 0;
     private var _innerRadius as Number = 0;
 
     // Artefacts to draw
@@ -93,33 +90,29 @@ class towersView extends WatchUi.WatchFace {
         setLayout(Rez.Layouts.WatchFace(dc));
         _centerX = dc.getWidth() / 2;
         _centerY = dc.getHeight() / 2;
-        _outerRadius = _centerX - OUTER_RADIUS_OFFSET;
-        _innerRadius = _centerX - INNER_RADIUS_OFFSET;
 
         // Artefacts to draw
-        bed = new Bed(
-            _centerX,
-            _centerY,
-            _innerRadius,
-            _outerRadius,
-            _foregroundColor,
-            _backgroundColor
-        );
-        centerDot = new Dot(
-            _centerX,
-            _centerY,
-            _foregroundColor,
-            _backgroundColor,
-            null
-        );
-        secondsHand = new SecondsHand(
-            _innerRadius,
-            _centerX,
-            _centerY,
-            2,
-            Graphics.COLOR_RED,
-            Graphics.COLOR_TRANSPARENT
-        );
+        bed = new Bed({
+            :watchfaceCenterX => _centerX,
+            :watchfaceCenterY => _centerY,
+            :fgColor => _foregroundColor,
+            :bgColor => _backgroundColor,
+        });
+        centerDot = new Dot({
+            :x => _centerX,
+            :y => _centerY,
+            :radius => 5,
+            :fgColor => _foregroundColor,
+            :bgColor => _backgroundColor,
+        });
+        secondsHand = new SecondsHand({
+            :drawingStartRadius => _innerRadius,
+            :watchfaceCenterX => _centerX,
+            :watchfaceCenterY => _centerY,
+            :thickness => 2,
+            :fgColor => Graphics.COLOR_RED,
+            :bgColor => Graphics.COLOR_TRANSPARENT,
+        });
     }
 
     function onShow() as Void {}
