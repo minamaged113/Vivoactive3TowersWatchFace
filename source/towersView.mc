@@ -8,9 +8,7 @@ class towersView extends WatchUi.WatchFace {
     // Constants for layout and design
     private const OUTER_RADIUS_OFFSET as Number = 10;
     private const INNER_RADIUS_OFFSET as Number = 20;
-    private const DOT_RADIUS as Number = 5;
     private const HAND_OFFSET_FROM_CENTER as Number = 15;
-    private const SECOND_HAND_DISTANCE_FROM_TICKS as Number = 5;
     private const MINUTE_HAND_DISTANCE_FROM_TICKS as Number = 10;
     private const HOUR_HAND_DISTANCE_FROM_TICKS as Number = 40;
 
@@ -28,10 +26,11 @@ class towersView extends WatchUi.WatchFace {
     // Artefacts to draw
     private var centerDot as Dot?;
     private var bed as Bed?;
+    private var secondsHand as SecondsHand?;
 
     function initialize() {
-        loadSettings();
         WatchFace.initialize();
+        loadSettings();
     }
 
     function loadSettings() as Void {
@@ -41,32 +40,6 @@ class towersView extends WatchUi.WatchFace {
         var bg = Application.Properties.getValue("BackgroundColor");
         _backgroundColor =
             bg != null ? bg as Number : Graphics.COLOR_TRANSPARENT;
-    }
-
-    function drawSecondsHand(dc as Dc, time as System.ClockTime) as Void {
-        // 1. Calculate the clock angle in radians.
-        // There are 60 seconds in a full 2PI circle.
-        var secondAngle = (time.sec * Math.PI) / 30.0;
-
-        // 2. Map to Cartesian coordinates.
-        // PI/2 (90 degrees) is 12 o'clock. We subtract the clock angle
-        // because clock rotation is clockwise (negative in Cartesian).
-        var angle = Math.PI / 2.0 - secondAngle;
-
-        // 3. Polar to Cartesian conversion.
-        // x = center + R * cos(theta)
-        // y = center - R * sin(theta) (Inverted Y-axis)
-        var secondHandLength =
-            (_innerRadius - SECOND_HAND_DISTANCE_FROM_TICKS) as Number;
-        var secondStartX =
-            _centerX + HAND_OFFSET_FROM_CENTER * (Math.cos(angle) as Float);
-        var secondStartY =
-            _centerY - HAND_OFFSET_FROM_CENTER * (Math.sin(angle) as Float);
-        var secondX = (_centerX + secondHandLength * Math.cos(angle)) as Float;
-        var secondY = (_centerY - secondHandLength * Math.sin(angle)) as Float;
-        dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(2);
-        dc.drawLine(secondStartX, secondStartY, secondX, secondY);
     }
 
     function drawMinutesHand(dc as Dc, time as System.ClockTime) as Void {
@@ -135,8 +108,16 @@ class towersView extends WatchUi.WatchFace {
         centerDot = new Dot(
             _centerX,
             _centerY,
-            DOT_RADIUS,
-            Graphics.COLOR_WHITE,
+            _foregroundColor,
+            _backgroundColor,
+            null
+        );
+        secondsHand = new SecondsHand(
+            _innerRadius,
+            _centerX,
+            _centerY,
+            2,
+            Graphics.COLOR_RED,
             Graphics.COLOR_TRANSPARENT
         );
     }
@@ -159,9 +140,9 @@ class towersView extends WatchUi.WatchFace {
         dc.clear();
 
         // Draw hour marks (analog layout)
-        bed.draw(dc);
+        bed.draw(dc, null);
         // Draw a dot in the middle of the screen (on top of hands)
-        centerDot.draw(dc);
+        centerDot.draw(dc, null);
 
         // Draw hands
         var clockTime = System.getClockTime();
@@ -170,7 +151,7 @@ class towersView extends WatchUi.WatchFace {
         drawMinutesHand(dc, clockTime);
         // seconds hand is only drawn in normal mode, not low power mode
         if (!_isLowPower) {
-            drawSecondsHand(dc, clockTime);
+            secondsHand.draw(dc, { :clockTime => clockTime });
         }
     }
 

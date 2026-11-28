@@ -30,7 +30,6 @@ class Bed extends DrawableElement {
         _bgColor = bgColor;
         _tickMarks = new Array<Array<Float> >[DIVISIONS];
 
-
         // example for 3 o'clock tick
         // o                    |———————————————————|               |
         // ↑                    ↑                   ↑               ↑
@@ -39,7 +38,6 @@ class Bed extends DrawableElement {
         //                   (startX)              (endX)
         // |····················|···················|
         //                    innerRadius.       outerRadius
-
 
         for (var i = 0; i < 12; i++) {
             // Calculate angle: 12 o'clock is at Math.PI / 2 (90 degrees), angles increase clockwise
@@ -55,7 +53,7 @@ class Bed extends DrawableElement {
         DrawableElement.initialize();
     }
 
-    function draw(dc as Dc) {
+    function draw(dc as Dc, params as Dictionary?) {
         dc.setColor(_fgColor, _bgColor);
         dc.setPenWidth(2);
         for (var i = 0; i < DIVISIONS; i++) {
