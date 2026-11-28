@@ -14,7 +14,6 @@ class SecondsHand extends DrawableElement {
     private var _bgColor as Graphics.ColorValue;
 
     function initialize(params as Dictionary?) {
-        _innerRadius = params.get(:drawingStartRadius) as Number;
         _watchfaceCenterX = params.get(:watchfaceCenterX) as Number;
         _watchfaceCenterY = params.get(:watchfaceCenterY) as Number;
         _thickness = params.get(:thickness) as Number;

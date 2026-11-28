@@ -5,11 +5,6 @@ import Toybox.System;
 import Toybox.WatchUi;
 
 class towersView extends WatchUi.WatchFace {
-    // Constants for layout and design
-    private const HAND_OFFSET_FROM_CENTER as Number = 15;
-    private const MINUTE_HAND_DISTANCE_FROM_TICKS as Number = 10;
-    private const HOUR_HAND_DISTANCE_FROM_TICKS as Number = 40;
-
     // Cached settings
     private var _foregroundColor as Graphics.ColorValue?;
     private var _backgroundColor as Graphics.ColorValue?;
@@ -24,6 +19,8 @@ class towersView extends WatchUi.WatchFace {
     private var centerDot as Dot?;
     private var bed as Bed?;
     private var secondsHand as SecondsHand?;
+    private var hoursHand as HoursHand?;
+    private var minutesHand as MinutesHand?;
 
     function initialize() {
         WatchFace.initialize();
@@ -37,56 +34,6 @@ class towersView extends WatchUi.WatchFace {
         var bg = Application.Properties.getValue("BackgroundColor");
         _backgroundColor =
             bg != null ? bg as Number : Graphics.COLOR_TRANSPARENT;
-    }
-
-    function drawMinutesHand(dc as Dc, time as System.ClockTime) as Void {
-        var _innerRadius = _centerX - 20; // INNER_RADIUS_OFFSET
-
-        var minutes = time.min;
-        // 60 minutes = 2PI radians, so 1 minute = PI/30 radians.
-        // Again, we offset by PI/2 and subtract to rotate clockwise.
-        var minuteAngle = Math.PI / 2.0 - (minutes * Math.PI) / 30.0;
-        var minuteHandLength =
-            (_innerRadius - MINUTE_HAND_DISTANCE_FROM_TICKS) as Number;
-
-        var minuteStartX =
-            _centerX +
-            HAND_OFFSET_FROM_CENTER * (Math.cos(minuteAngle) as Float);
-        var minuteStartY =
-            _centerY -
-            HAND_OFFSET_FROM_CENTER * (Math.sin(minuteAngle) as Float);
-        var minuteEndX =
-            (_centerX + minuteHandLength * Math.cos(minuteAngle)) as Float;
-        var minuteEndY =
-            (_centerY - minuteHandLength * Math.sin(minuteAngle)) as Float;
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(4);
-        dc.drawLine(minuteStartX, minuteStartY, minuteEndX, minuteEndY);
-    }
-
-    function drawHoursHand(dc as Dc, time as System.ClockTime) as Void {
-        var _innerRadius = _centerX - 20; // INNER_RADIUS_OFFSET
-
-        // 1. Calculate hours including fractional progress from minutes.
-        var hours = (time.hour % 12) + time.min / 60.0;
-
-        // 2. 12 hours = 2PI radians, so 1 hour = PI/6 radians.
-        var hourAngle = Math.PI / 2.0 - (hours * Math.PI) / 6.0;
-
-        var hourHandLength =
-            (_innerRadius - HOUR_HAND_DISTANCE_FROM_TICKS) as Number;
-
-        var hourStartX =
-            _centerX + HAND_OFFSET_FROM_CENTER * (Math.cos(hourAngle) as Float);
-        var hourStartY =
-            _centerY - HAND_OFFSET_FROM_CENTER * (Math.sin(hourAngle) as Float);
-        var hourEndX =
-            (_centerX + hourHandLength * Math.cos(hourAngle)) as Float;
-        var hourEndY =
-            (_centerY - hourHandLength * Math.sin(hourAngle)) as Float;
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(6);
-        dc.drawLine(hourStartX, hourStartY, hourEndX, hourEndY);
     }
 
     // onLayout is called once when the view is loaded, and it provides the Dc!
@@ -105,16 +52,30 @@ class towersView extends WatchUi.WatchFace {
         centerDot = new Dot({
             :x => _centerX,
             :y => _centerY,
-            :radius => 5,
+            :radius => 5, // TODO: magic number. make it variable.
             :fgColor => _foregroundColor,
             :bgColor => _backgroundColor,
         });
         secondsHand = new SecondsHand({
             :watchfaceCenterX => _centerX,
             :watchfaceCenterY => _centerY,
-            :thickness => 2,
+            :thickness => 2, // TODO: magic number. make it variable.
             :fgColor => Graphics.COLOR_RED,
-            :bgColor => Graphics.COLOR_TRANSPARENT,
+            :bgColor => Graphics.COLOR_TRANSPARENT, // TODO: change this
+        });
+        minutesHand = new MinutesHand({
+            :watchfaceCenterX => _centerX,
+            :watchfaceCenterY => _centerY,
+            :thickness => 4, // TODO: magic number. make it variable.
+            :fgColor => _foregroundColor,
+            :bgColor => _backgroundColor,
+        });
+        hoursHand = new HoursHand({
+            :watchfaceCenterX => _centerX,
+            :watchfaceCenterY => _centerY,
+            :thickness => 6, // TODO: magic number. make it variable.
+            :fgColor => _foregroundColor,
+            :bgColor => _backgroundColor,
         });
     }
 
@@ -143,8 +104,8 @@ class towersView extends WatchUi.WatchFace {
         // Draw hands
         var clockTime = System.getClockTime();
 
-        drawHoursHand(dc, clockTime);
-        drawMinutesHand(dc, clockTime);
+        hoursHand.draw(dc, { :clockTime => clockTime });
+        minutesHand.draw(dc, { :clockTime => clockTime });
         // seconds hand is only drawn in normal mode, not low power mode
         if (!_isLowPower) {
             secondsHand.draw(dc, { :clockTime => clockTime });
