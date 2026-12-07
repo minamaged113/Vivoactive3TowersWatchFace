@@ -13,14 +13,13 @@ class towersView extends WatchUi.WatchFace {
     private var _isLowPower = false;
     private var _centerX as Number?;
     private var _centerY as Number?;
-    private var _innerRadius as Number = 0;
 
     // Artefacts to draw
     private var centerDot as Dot?;
     private var bed as Bed?;
-    private var secondsHand as SecondsHand?;
-    private var hoursHand as HoursHand?;
-    private var minutesHand as MinutesHand?;
+    private var secondsHand as Hand?;
+    private var hoursHand as Hand?;
+    private var minutesHand as Hand?;
 
     function initialize() {
         WatchFace.initialize();
@@ -56,26 +55,29 @@ class towersView extends WatchUi.WatchFace {
             :fgColor => _foregroundColor,
             :bgColor => _backgroundColor,
         });
-        secondsHand = new SecondsHand({
+        secondsHand = new Hand(new SecondsAngleStrategy(), {
             :watchfaceCenterX => _centerX,
             :watchfaceCenterY => _centerY,
             :thickness => 2, // TODO: magic number. make it variable.
             :fgColor => Graphics.COLOR_RED,
             :bgColor => Graphics.COLOR_TRANSPARENT, // TODO: change this
+            :handLength => 80,
         });
-        minutesHand = new MinutesHand({
+        minutesHand = new Hand(new MinutesAngleStrategy(), {
             :watchfaceCenterX => _centerX,
             :watchfaceCenterY => _centerY,
             :thickness => 4, // TODO: magic number. make it variable.
             :fgColor => _foregroundColor,
             :bgColor => _backgroundColor,
+            :handLength => 70,
         });
-        hoursHand = new HoursHand({
+        hoursHand = new Hand(new HoursAngleStrategy(), {
             :watchfaceCenterX => _centerX,
             :watchfaceCenterY => _centerY,
             :thickness => 6, // TODO: magic number. make it variable.
             :fgColor => _foregroundColor,
             :bgColor => _backgroundColor,
+            :handLength => 50,
         });
     }
 
