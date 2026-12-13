@@ -1,0 +1,190 @@
+name: CI - Towers Watch Face
+
+on:
+  push:
+    branches: [master]
+    tags:
+      - "v*" # <-- Merged tags here
+  pull_request:
+    branches: [master]
+  schedule:
+    - cron: "0 3 * * 1" # Weekly regression run (Mon 3am UTC)
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build & Test (${{ matrix.device }})
+    runs-on: macos-latest
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: vivoactive3
+            max_size_kb: 64
+          - device: fr255
+            max_size_kb: 128
+          - device: venu2
+            max_size_kb: 128
+
+    steps:
+      # ---------------------------------------------------------
+      # 1. SETUP: Cache SDK & Install
+      # ---------------------------------------------------------
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Cache Connect IQ SDK
+        id: cache-sdk
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Application Support/Garmin/ConnectIQ/Sdks
+          key: ciq-sdk-7.3.1-${{ runner.os }}
+          restore-keys: |
+            ciq-sdk-7.3.1-
+
+      - name: Install Connect IQ SDK (if not cached)
+        if: steps.cache-sdk.outputs.cache-hit != 'true'
+        run: |
+          SDK_URL="https://developer.garmin.com/downloads/connect-iq/sdks/connectiq-sdk-mac-7.3.1-2024-09-23-df7b5816a.dmg"
+          echo "Downloading SDK..."
+          curl -L -o /tmp/sdk.dmg "$SDK_URL"
+          hdiutil attach /tmp/sdk.dmg -nobrowse -quiet -mountpoint /Volumes/CIQ_SDK
+          cp -R "/Volumes/CIQ_SDK/Connect IQ SDK" ~/Library/Application\ Support/Garmin/ConnectIQ/Sdks/connectiq-sdk-mac-7.3.1-2024-09-23-df7b5816a
+          hdiutil detach /Volumes/CIQ_SDK -quiet
+          rm /tmp/sdk.dmg
+
+      - name: Set SDK Paths
+        run: |
+          SDK_ROOT="$HOME/Library/Application Support/Garmin/ConnectIQ/Sdks/connectiq-sdk-mac-7.3.1-2024-09-23-df7b5816a"
+          echo "SDK_ROOT=$SDK_ROOT" >> $GITHUB_ENV
+          echo "MONKEYC=$SDK_ROOT/bin/monkeyc" >> $GITHUB_ENV
+          echo "MONKEYDO=$SDK_ROOT/bin/monkeydo" >> $GITHUB_ENV
+          echo "SIMULATOR=$SDK_ROOT/bin/connectiq" >> $GITHUB_ENV
+
+      - name: Verify SDK Binaries
+        run: |
+          chmod +x "$MONKEYC" "$MONKEYDO" "$SIMULATOR"
+          "$MONKEYC" --version
+          "$MONKEYDO" --version
+
+      # ---------------------------------------------------------
+      # 2. DEVELOPER KEY
+      # ---------------------------------------------------------
+      - name: Install Developer Key
+        env:
+          GARMIN_DEV_KEY_B64: ${{ secrets.GARMIN_DEV_KEY_B64 }}
+        run: |
+          if [ -z "$GARMIN_DEV_KEY_B64" ]; then
+            echo "::error::Secret GARMIN_DEV_KEY_B64 not set in repository settings."
+            exit 1
+          fi
+          echo "$GARMIN_DEV_KEY_B64" | base64 --decode > developer_key.der
+          echo "DEV_KEY_PATH=$(pwd)/developer_key.der" >> $GITHUB_ENV
+
+      # ---------------------------------------------------------
+      # 3. BUILD
+      # ---------------------------------------------------------
+      - name: Build Application (.prg)
+        run: |
+          mkdir -p bin
+          "$MONKEYC" \
+            -o "bin/towers-${{ matrix.device }}.prg" \
+            -d "${{ matrix.device }}" \
+            -f monkey.jungle \
+            -y "$DEV_KEY_PATH" \
+            -w \
+            -t
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: towers-${{ matrix.device }}.prg
+          path: bin/towers-${{ matrix.device }}.prg
+          retention-days: 30
+
+      # ---------------------------------------------------------
+      # 4. SIZE GATE (Footprint)
+      # ---------------------------------------------------------
+      - name: Check Executable Size
+        id: size_check
+        run: |
+          FILE="bin/towers-${{ matrix.device }}.prg"
+          SIZE_BYTES=$(stat -f%z "$FILE")
+          SIZE_KB=$((SIZE_BYTES / 1024))
+          MAX_KB=${{ matrix.max_size_kb }}
+
+          echo "size_kb=$SIZE_KB" >> $GITHUB_OUTPUT
+          echo "max_kb=$MAX_KB" >> $GITHUB_OUTPUT
+
+          echo "📦 Size: ${SIZE_KB} KB / ${MAX_KB} KB Limit"
+
+          if [ "$SIZE_KB" -gt "$MAX_KB" ]; then
+            echo "::error::Binary size (${SIZE_KB} KB) exceeds limit (${MAX_KB} KB) for ${{ matrix.device }}"
+            exit 1
+          fi
+
+      # ---------------------------------------------------------
+      # 5. UNIT TESTS (Regression)
+      # ---------------------------------------------------------
+      - name: Run Unit Tests
+        id: test_run
+        run: |
+          set +e
+          OUTPUT=$("$MONKEYDO" -t "bin/towers-${{ matrix.device }}.prg" "${{ matrix.device }}" 2>&1)
+          EXIT_CODE=$?
+          set -e
+
+          echo "--- monkeydo output ---"
+          echo "$OUTPUT"
+          echo "-----------------------"
+
+          if echo "$OUTPUT" | grep -q "failed=0, errors=0"; then
+            echo "✅ Tests Passed"
+            echo "test_result=passed" >> $GITHUB_OUTPUT
+          else
+            echo "::error::Tests Failed or Output Parsing Error"
+            echo "test_result=failed" >> $GITHUB_OUTPUT
+            exit 1
+          fi
+
+      # ---------------------------------------------------------
+      # 6. PERFORMANCE PROBE (Disabled until Probe.mc ready)
+      # ---------------------------------------------------------
+      - name: Performance Test (Skipped - Probe WIP)
+        if: false
+        run: echo "Skipped"
+
+      # ---------------------------------------------------------
+      # 7. RELEASE ARTIFACT PREP (On Tag Push)
+      # ---------------------------------------------------------
+      - name: Prepare Release Artifact
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION=${GITHUB_REF_NAME#v}
+          cp "bin/towers-${{ matrix.device }}.prg" "bin/towers-${{ matrix.device }}-v${VERSION}.prg"
+          echo "RELEASE_FILE=towers-${{ matrix.device }}-v${VERSION}.prg" >> $GITHUB_ENV
+
+      - name: Upload Release Asset
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: bin/${{ env.RELEASE_FILE }}
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # ---------------------------------------------------------
+      # 8. SUMMARY REPORT
+      # ---------------------------------------------------------
+      - name: Post Job Summary
+        run: |
+          echo "### 📊 CI Report: ${{ matrix.device }}" >> $GITHUB_STEP_SUMMARY
+          echo "| Metric | Value | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|--------|-------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Binary Size | ${{ steps.size_check.outputs.size_kb }} KB / ${{ steps.size_check.outputs.max_kb }} KB | ✅ |" >> $GITHUB_STEP_SUMMARY
+          echo "| Unit Tests | ${{ steps.test_run.outputs.test_result }} | ✅ |" >> $GITHUB_STEP_SUMMARY

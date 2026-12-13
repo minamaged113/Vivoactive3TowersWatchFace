@@ -1,6 +1,7 @@
 bin/
 *.prg
 *.debug.xml
+.secrets.local
 
 # OS Files
 .DS_Store
