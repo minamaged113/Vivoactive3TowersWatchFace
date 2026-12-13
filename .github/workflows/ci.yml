@@ -2,11 +2,11 @@ name: CI - Towers Watch Face
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     tags:
       - "v*" # <-- Merged tags here
   pull_request:
-    branches: [master]
+    branches: [main]
   schedule:
     - cron: "0 3 * * 1" # Weekly regression run (Mon 3am UTC)
 
