@@ -2,13 +2,13 @@ name: CI - Towers Watch Face
 
 on:
   push:
-    branches: [main]
+    branches: [ main ]
     tags:
-      - "v*" # <-- Merged tags here
+      - 'v*'
   pull_request:
-    branches: [main]
+    branches: [ main ]
   schedule:
-    - cron: "0 3 * * 1" # Weekly regression run (Mon 3am UTC)
+    - cron: '0 3 * * 1'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -32,67 +32,35 @@ jobs:
             max_size_kb: 128
 
     steps:
-      # ---------------------------------------------------------
-      # 1. SETUP: Cache SDK & Install
-      # ---------------------------------------------------------
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Cache Connect IQ SDK
-        id: cache-sdk
-        uses: actions/cache@v4
+      - name: Setup Connect IQ SDK
+        uses: garmin/connectiq-sdk-action@v1
         with:
-          path: ~/Library/Application Support/Garmin/ConnectIQ/Sdks
-          key: ciq-sdk-7.3.1-${{ runner.os }}
-          restore-keys: |
-            ciq-sdk-7.3.1-
+          sdk-version: "7.3.1"
+          # Action handles download, cache, and exports MONKEYC/MONKEYDO/SIMULATOR to PATH
 
-      - name: Install Connect IQ SDK (if not cached)
-        if: steps.cache-sdk.outputs.cache-hit != 'true'
+      - name: Verify SDK
         run: |
-          SDK_URL="https://developer.garmin.com/downloads/connect-iq/sdks/connectiq-sdk-mac-7.3.1-2024-09-23-df7b5816a.dmg"
-          echo "Downloading SDK..."
-          curl -L -o /tmp/sdk.dmg "$SDK_URL"
-          hdiutil attach /tmp/sdk.dmg -nobrowse -quiet -mountpoint /Volumes/CIQ_SDK
-          cp -R "/Volumes/CIQ_SDK/Connect IQ SDK" ~/Library/Application\ Support/Garmin/ConnectIQ/Sdks/connectiq-sdk-mac-7.3.1-2024-09-23-df7b5816a
-          hdiutil detach /Volumes/CIQ_SDK -quiet
-          rm /tmp/sdk.dmg
+          monkeyc --version
+          monkeydo --version
 
-      - name: Set SDK Paths
-        run: |
-          SDK_ROOT="$HOME/Library/Application Support/Garmin/ConnectIQ/Sdks/connectiq-sdk-mac-7.3.1-2024-09-23-df7b5816a"
-          echo "SDK_ROOT=$SDK_ROOT" >> $GITHUB_ENV
-          echo "MONKEYC=$SDK_ROOT/bin/monkeyc" >> $GITHUB_ENV
-          echo "MONKEYDO=$SDK_ROOT/bin/monkeydo" >> $GITHUB_ENV
-          echo "SIMULATOR=$SDK_ROOT/bin/connectiq" >> $GITHUB_ENV
-
-      - name: Verify SDK Binaries
-        run: |
-          chmod +x "$MONKEYC" "$MONKEYDO" "$SIMULATOR"
-          "$MONKEYC" --version
-          "$MONKEYDO" --version
-
-      # ---------------------------------------------------------
-      # 2. DEVELOPER KEY
-      # ---------------------------------------------------------
       - name: Install Developer Key
         env:
           GARMIN_DEV_KEY_B64: ${{ secrets.GARMIN_DEV_KEY_B64 }}
         run: |
           if [ -z "$GARMIN_DEV_KEY_B64" ]; then
-            echo "::error::Secret GARMIN_DEV_KEY_B64 not set in repository settings."
+            echo "::error::Secret GARMIN_DEV_KEY_B64 not set."
             exit 1
           fi
           echo "$GARMIN_DEV_KEY_B64" | base64 --decode > developer_key.der
           echo "DEV_KEY_PATH=$(pwd)/developer_key.der" >> $GITHUB_ENV
 
-      # ---------------------------------------------------------
-      # 3. BUILD
-      # ---------------------------------------------------------
       - name: Build Application (.prg)
         run: |
           mkdir -p bin
-          "$MONKEYC" \
+          monkeyc \
             -o "bin/towers-${{ matrix.device }}.prg" \
             -d "${{ matrix.device }}" \
             -f monkey.jungle \
@@ -107,9 +75,6 @@ jobs:
           path: bin/towers-${{ matrix.device }}.prg
           retention-days: 30
 
-      # ---------------------------------------------------------
-      # 4. SIZE GATE (Footprint)
-      # ---------------------------------------------------------
       - name: Check Executable Size
         id: size_check
         run: |
@@ -117,51 +82,34 @@ jobs:
           SIZE_BYTES=$(stat -f%z "$FILE")
           SIZE_KB=$((SIZE_BYTES / 1024))
           MAX_KB=${{ matrix.max_size_kb }}
-
           echo "size_kb=$SIZE_KB" >> $GITHUB_OUTPUT
           echo "max_kb=$MAX_KB" >> $GITHUB_OUTPUT
-
           echo "📦 Size: ${SIZE_KB} KB / ${MAX_KB} KB Limit"
-
           if [ "$SIZE_KB" -gt "$MAX_KB" ]; then
-            echo "::error::Binary size (${SIZE_KB} KB) exceeds limit (${MAX_KB} KB) for ${{ matrix.device }}"
+            echo "::error::Binary size (${SIZE_KB} KB) exceeds limit (${MAX_KB} KB)"
             exit 1
           fi
 
-      # ---------------------------------------------------------
-      # 5. UNIT TESTS (Regression)
-      # ---------------------------------------------------------
       - name: Run Unit Tests
         id: test_run
         run: |
           set +e
-          OUTPUT=$("$MONKEYDO" -t "bin/towers-${{ matrix.device }}.prg" "${{ matrix.device }}" 2>&1)
-          EXIT_CODE=$?
+          OUTPUT=$(monkeydo -t "bin/towers-${{ matrix.device }}.prg" "${{ matrix.device }}" 2>&1)
           set -e
-
-          echo "--- monkeydo output ---"
           echo "$OUTPUT"
-          echo "-----------------------"
-
           if echo "$OUTPUT" | grep -q "failed=0, errors=0"; then
             echo "✅ Tests Passed"
             echo "test_result=passed" >> $GITHUB_OUTPUT
           else
-            echo "::error::Tests Failed or Output Parsing Error"
+            echo "::error::Tests Failed"
             echo "test_result=failed" >> $GITHUB_OUTPUT
             exit 1
           fi
 
-      # ---------------------------------------------------------
-      # 6. PERFORMANCE PROBE (Disabled until Probe.mc ready)
-      # ---------------------------------------------------------
       - name: Performance Test (Skipped - Probe WIP)
         if: false
         run: echo "Skipped"
 
-      # ---------------------------------------------------------
-      # 7. RELEASE ARTIFACT PREP (On Tag Push)
-      # ---------------------------------------------------------
       - name: Prepare Release Artifact
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
@@ -178,9 +126,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # ---------------------------------------------------------
-      # 8. SUMMARY REPORT
-      # ---------------------------------------------------------
       - name: Post Job Summary
         run: |
           echo "### 📊 CI Report: ${{ matrix.device }}" >> $GITHUB_STEP_SUMMARY
