@@ -17,8 +17,10 @@ concurrency:
 jobs:
   build-and-test:
     name: Build & Test (${{ matrix.device }})
-    runs-on: macos-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: ubuntu:22.04
 
     strategy:
       fail-fast: false
@@ -35,16 +37,22 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup Connect IQ SDK
-        uses: garmin/connectiq-sdk-action@v1
-        with:
-          sdk-version: "7.3.1"
-          # Action handles download, cache, and exports MONKEYC/MONKEYDO/SIMULATOR to PATH
+      - name: Install dependencies and Connect IQ SDK
+        run: |
+          apt-get update && apt-get install -y --no-install-recommends \
+            curl ca-certificates unzip wget xvfb
+          SDK_VERSION="7.3.1"
+          # NOTE: Verify this download URL against Garmin's current SDK links.
+          curl -fSL -o /tmp/connectiq-sdk.zip \
+            "https://developer.garmin.com/downloads/connect-iq/sdks/connectiq-sdk-linux-${SDK_VERSION}.zip"
+          unzip -q /tmp/connectiq-sdk.zip -d /opt/
+          echo "MONKEYC=/opt/connectiq-sdk-${SDK_VERSION}/bin/monkeyc" >> $GITHUB_ENV
+          echo "MONKEYDO=/opt/connectiq-sdk-${SDK_VERSION}/bin/monkeydo" >> $GITHUB_ENV
 
       - name: Verify SDK
         run: |
-          monkeyc --version
-          monkeydo --version
+          $MONKEYC --version
+          $MONKEYDO --version
 
       - name: Install Developer Key
         env:
@@ -60,7 +68,7 @@ jobs:
       - name: Build Application (.prg)
         run: |
           mkdir -p bin
-          monkeyc \
+          $MONKEYC \
             -o "bin/towers-${{ matrix.device }}.prg" \
             -d "${{ matrix.device }}" \
             -f monkey.jungle \
@@ -79,7 +87,7 @@ jobs:
         id: size_check
         run: |
           FILE="bin/towers-${{ matrix.device }}.prg"
-          SIZE_BYTES=$(stat -f%z "$FILE")
+          SIZE_BYTES=$(stat -c%s "$FILE")
           SIZE_KB=$((SIZE_BYTES / 1024))
           MAX_KB=${{ matrix.max_size_kb }}
           echo "size_kb=$SIZE_KB" >> $GITHUB_OUTPUT
@@ -94,7 +102,7 @@ jobs:
         id: test_run
         run: |
           set +e
-          OUTPUT=$(monkeydo -t "bin/towers-${{ matrix.device }}.prg" "${{ matrix.device }}" 2>&1)
+          OUTPUT=$(xvfb-run $MONKEYDO -t "bin/towers-${{ matrix.device }}.prg" "${{ matrix.device }}" 2>&1)
           set -e
           echo "$OUTPUT"
           if echo "$OUTPUT" | grep -q "failed=0, errors=0"; then
