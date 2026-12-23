@@ -40,14 +40,27 @@ jobs:
       - name: Install dependencies and Connect IQ SDK
         run: |
           apt-get update && apt-get install -y --no-install-recommends \
-            curl ca-certificates unzip wget xvfb
-          SDK_VERSION="7.3.1"
-          # NOTE: Verify this download URL against Garmin's current SDK links.
-          curl -fSL -o /tmp/connectiq-sdk.zip \
-            "https://developer.garmin.com/downloads/connect-iq/sdks/connectiq-sdk-linux-${SDK_VERSION}.zip"
-          unzip -q /tmp/connectiq-sdk.zip -d /opt/
-          echo "MONKEYC=/opt/connectiq-sdk-${SDK_VERSION}/bin/monkeyc" >> $GITHUB_ENV
-          echo "MONKEYDO=/opt/connectiq-sdk-${SDK_VERSION}/bin/monkeydo" >> $GITHUB_ENV
+            curl ca-certificates unzip wget xvfb python3
+          SDK_VERSION="8.4.1"
+          # Garmin no longer hosts 7.3.1 as a direct download. Resolve the real
+          # Linux SDK URL from their sdks.json manifest.
+          SDK_INDEX=$(curl -fsSL https://developer.garmin.com/downloads/connect-iq/sdks/sdks.json)
+          SDK_URL=$(echo "$SDK_INDEX" | python3 -c "
+import sys, json
+data = json.load(sys.stdin)
+entry = next((e for e in data if e['version'] == '${SDK_VERSION}'), None)
+if not entry:
+    print(f'SDK version {SDK_VERSION} not found in sdks.json', file=sys.stderr)
+    sys.exit(1)
+print(entry['linux'])
+")
+          SDK_FILENAME=$(basename "$SDK_URL")
+          curl -fSL -o /tmp/${SDK_FILENAME} \
+            "https://developer.garmin.com/downloads/connect-iq/sdks/${SDK_FILENAME}"
+          unzip -q /tmp/${SDK_FILENAME} -d /opt/
+          SDK_DIR=$(ls -d /opt/connectiq-sdk-lin-${SDK_VERSION}-*)
+          echo "MONKEYC=${SDK_DIR}/bin/monkeyc" >> $GITHUB_ENV
+          echo "MONKEYDO=${SDK_DIR}/bin/monkeydo" >> $GITHUB_ENV
 
       - name: Verify SDK
         run: |
